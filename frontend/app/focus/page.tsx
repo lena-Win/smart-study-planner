@@ -260,6 +260,59 @@ export default function FocusPage() {
     useState("")
   const [showAddSubject, setShowAddSubject] =
     useState(false)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const addSubjectModalRef = useRef<HTMLDivElement | null>(null)
+  const openAddSubject = () => {
+    previousFocusRef.current =
+      document.activeElement as HTMLElement | null
+    setShowAddSubject(true)
+  }
+    useEffect(() => {
+      if (!showAddSubject) return
+      const handleEscape = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setShowAddSubject(false)
+        }
+      }
+      window.addEventListener("keydown", handleEscape)
+      return () => {
+        window.removeEventListener("keydown", handleEscape)
+      }
+    }, [showAddSubject])
+  useEffect(() => {
+    if (!showAddSubject && previousFocusRef.current) {
+      previousFocusRef.current.focus()
+      previousFocusRef.current = null
+    }
+  }, [showAddSubject])
+  useEffect(() => {
+    if (!showAddSubject) return
+    const handleTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return
+      const modal = addSubjectModalRef.current
+      if (!modal) return
+      const focusableElements = modal.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), inpot:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]'
+      )
+      const first = focusableElements[0]
+      const last = focusableElements[focusableElements.length - 1]
+      if (!first || !last) return
+      if (!modal.contains(document.activeElement)) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener("keydown", handleTab)
+    return () => {
+      window.removeEventListener("keydown", handleTab)
+    }
+  }, [showAddSubject])
   const [newSubjectName, setNewSubjectName] =
     useState("")
   const [newSubjectColor, setNewSubjectColor] =
@@ -467,7 +520,7 @@ export default function FocusPage() {
 
   const toggleTimer = () => {
     if (!selectedSubjectId) {
-      setShowAddSubject(true)
+      openAddSubject()
       return
     }
 
@@ -818,7 +871,7 @@ export default function FocusPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowAddSubject(true)}
+                onClick={openAddSubject}
                 className="
                   inline-flex
                   items-center
@@ -867,6 +920,7 @@ export default function FocusPage() {
                     <button
                       key={subject.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() =>
                         setSelectedSubjectId(subject.id)
                       }
@@ -916,7 +970,7 @@ export default function FocusPage() {
             ) : (
               <button
                 type="button"
-                onClick={() => setShowAddSubject(true)}
+                onClick={openAddSubject}
                 className="
                   w-full
                   min-h-[110px]
@@ -1076,6 +1130,7 @@ export default function FocusPage() {
                         changeSessionLength(option)
                       }
                       disabled={isRunning}
+                      aria-pressed={active}
                       className="
                         min-w-[82px]
                         px-4
@@ -1621,6 +1676,11 @@ export default function FocusPage() {
                     <button
                       key={key}
                       type="button"
+                        aria-pressed={active}
+                        aria-current={today ? "date" : undefined}
+                        aria-label={`${day.toLocaleDateString("en-US", {
+                          dateStyle: "full",
+                        })}, ${dayMinutes} minutes of focus `}
                       onClick={() =>
                         setSelectedDay(
                           active ? null : key
@@ -1942,6 +2002,10 @@ export default function FocusPage() {
             }}
           >
             <div
+              ref={addSubjectModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-subject-titile"
               className="
                 relative
                 w-full
@@ -2023,6 +2087,7 @@ export default function FocusPage() {
                 connected to this subject.
               </p>
               <label
+                htmlFor="focus-subject-name"
                 className="
                   block
                   text-sm
@@ -2033,6 +2098,7 @@ export default function FocusPage() {
                 Name
               </label>
               <input
+                id="focus-subject-name"
                 type="text"
                 value={newSubjectName}
                 onChange={(event) =>
@@ -2090,6 +2156,7 @@ export default function FocusPage() {
                       key={color}
                       type="button"
                       aria-label={`Select ${color}`}
+                      aria-pressed={active}
                       onClick={() =>
                         setNewSubjectColor(color)
                       }
